@@ -14,7 +14,7 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Configuration
-INSTALLER_VERSION="1.0.0"
+INSTALLER_VERSION="1.0.1"
 USER_HOME="$HOME"
 CLAUDE_GLOBAL_DIR="$USER_HOME/.claude-global"
 DOCS_DIR="$USER_HOME/docs"
