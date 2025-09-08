@@ -30,11 +30,12 @@ OPTIONAL_TOOLS=("brew" "python3" "pip3")
 
 # MCP Servers to install
 MCP_SERVERS=(
-    "github:npx -y @modelcontextprotocol/server-github"
-    "sequential-thinking:npx -y @modelcontextprotocol/server-sequential-thinking" 
-    "memory:npx -y @modelcontextprotocol/server-memory"
-    "context7:https://mcp.context7.com/sse"
-    "flow-nexus:npx flow-nexus@latest mcp start"
+    "github:npx:@modelcontextprotocol/server-github"
+    "sequential-thinking:npx:@modelcontextprotocol/server-sequential-thinking" 
+    "memory:npx:@modelcontextprotocol/server-memory"
+    "filesystem:npx:@modelcontextprotocol/server-filesystem:HOME_DIR"
+    "context7:https://mcp.context7.com/sse:SSE"
+    "flow-nexus:npx:flow-nexus@latest:mcp:start"
 )
 
 # VSCode Extensions
@@ -148,17 +149,52 @@ install_mcp_servers() {
         return 1
     fi
     
+    # Note about configuration sharing
+    info "ℹ️  MCP servers will be shared between Claude Desktop and Claude Code"
+    info "   Both use the same ~/.claude.json configuration file"
+    
     for server_config in "${MCP_SERVERS[@]}"; do
-        IFS=':' read -r server_name server_command <<< "$server_config"
+        # Parse server configuration
+        IFS=':' read -ra parts <<< "$server_config"
+        server_name="${parts[0]}"
         
         info "Installing MCP server: $server_name"
         
-        # Add MCP server using Claude CLI
-        if claude mcp add "$server_name" $server_command 2>/dev/null; then
-            log "✅ $server_name installed"
-        else
-            warn "⚠️  Failed to install $server_name (may already exist)"
-        fi
+        # Handle different server types
+        case "$server_name" in
+            "context7")
+                # SSE server
+                if claude mcp add "$server_name" "${parts[1]}" --transport sse 2>/dev/null; then
+                    log "✅ $server_name installed (SSE)"
+                else
+                    warn "⚠️  Failed to install $server_name (may already exist)"
+                fi
+                ;;
+            "filesystem")
+                # Filesystem server with home directory access
+                if claude mcp add "$server_name" "${parts[1]}" "${parts[2]}" "$USER_HOME" 2>/dev/null; then
+                    log "✅ $server_name installed with access to $USER_HOME"
+                else
+                    warn "⚠️  Failed to install $server_name (may already exist)"
+                fi
+                ;;
+            "flow-nexus")
+                # Multi-arg command
+                if claude mcp add "$server_name" "${parts[1]}" "${parts[2]}" "${parts[3]}" "${parts[4]}" 2>/dev/null; then
+                    log "✅ $server_name installed"
+                else
+                    warn "⚠️  Failed to install $server_name (may already exist)"
+                fi
+                ;;
+            *)
+                # Standard npm package
+                if claude mcp add "$server_name" "${parts[1]}" "${parts[2]}" 2>/dev/null; then
+                    log "✅ $server_name installed"
+                else
+                    warn "⚠️  Failed to install $server_name (may already exist)"
+                fi
+                ;;
+        esac
     done
 }
 
@@ -267,7 +303,7 @@ This project uses SPARC (Specification, Pseudocode, Architecture, Refinement, Co
 ```bash
 # MCP servers are already configured
 # Use: claude mcp list to see active servers
-# Current: github, sequential-thinking, memory, context7, flow-nexus
+# Current: github, sequential-thinking, memory, filesystem, context7, flow-nexus
 ```
 
 ## 🚀 Agent Execution Flow with Claude Code
@@ -424,7 +460,7 @@ show_completion_message() {
     echo "   ~/.claude-global/ - Claude global configuration"
     echo
     echo "🔧 Installed Components:"
-    echo "   ✅ MCP Servers (github, memory, context7, flow-nexus, sequential-thinking)"
+    echo "   ✅ MCP Servers (github, memory, filesystem, context7, flow-nexus, sequential-thinking)"
     echo "   ✅ VSCode Extensions (Claude Code, GitLens, etc.)"
     echo "   ✅ CLAUDE.md configuration file"
     echo "   ✅ Context7 knowledge library template"
