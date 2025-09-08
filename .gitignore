@@ -1,0 +1,60 @@
+# macOS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+.swp
+.swo
+*~
+
+# Logs
+*.log
+logs/
+
+# Runtime directories
+.swarm/
+.hive-mind/
+.claude-flow/
+
+# Backup files
+*.backup
+*.bak
+
+# IDE files
+.vscode/settings.json
+.idea/
+*.sublime-*
+
+# Node modules (if any development dependencies added later)
+node_modules/
+npm-debug.log*
+
+# Environment files (API keys, etc.)
+.env
+.env.local
+.env.*.local
+
+# Test installations
+test-install/
+temp-install/
+
+# Distribution builds (keep the main ones, ignore test builds)
+*-test.zip
+*-dev.zip
+*-temp.*
+
+# Memory and cache files
+*.db
+*.db-journal
+*.sqlite*
+memory/
+
+# OS generated files
+Icon?
