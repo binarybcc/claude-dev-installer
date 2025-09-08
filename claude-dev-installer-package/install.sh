@@ -385,7 +385,7 @@ setup_permissions() {
 install_uninstaller() {
     log "🗑️  Installing uninstaller..."
     
-    local uninstaller_url="https://raw.githubusercontent.com/claude-dev/installer/main/claude-dev-uninstaller.sh"
+    local uninstaller_url="https://raw.githubusercontent.com/binarybcc/claude-dev-installer/main/claude-dev-installer-package/uninstall.sh"
     local uninstaller_path="$SCRIPTS_DIR/claude-dev-uninstaller.sh"
     
     # Copy from package directory if available, otherwise download

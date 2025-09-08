@@ -12,8 +12,8 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
-# Configuration - UPDATE THESE WITH REAL URLs WHEN HOSTED
-GITHUB_REPO="[username]/claude-dev-installer"  # TO BE UPDATED
+# Configuration
+GITHUB_REPO="binarybcc/claude-dev-installer"
 RELEASE_TAG="v1.0.0"
 ZIP_URL="https://github.com/${GITHUB_REPO}/releases/download/${RELEASE_TAG}/claude-dev-installer-v1.0.0.zip"
 TEMP_DIR="/tmp/claude-dev-installer-$$"
