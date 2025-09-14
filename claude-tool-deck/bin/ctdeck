@@ -1,0 +1,491 @@
+#!/usr/bin/env node
+
+import { Command } from 'commander';
+import { DiscoveryEngine } from '../lib/discovery/engine.js';
+import { ConfigBridge } from '../lib/bridge/config-merger.js';
+import { execSync, spawn } from 'child_process';
+import { existsSync, readFileSync } from 'fs';
+import { join, dirname } from 'path';
+import { fileURLToPath } from 'url';
+import os from 'os';
+import chalk from 'chalk';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const packageJson = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
+
+const program = new Command();
+const engine = new DiscoveryEngine();
+const bridge = new ConfigBridge();
+
+// Phase 2, 3 & 4 tools paths
+const ctdeckRoot = dirname(__dirname);
+const bootstrapScript = join(ctdeckRoot, 'lib', 'bootstrap', 'ctdeck-bootstrap.sh');
+const authScript = join(ctdeckRoot, 'lib', 'auth', 'ctdeck-auth.js');
+const installScript = join(ctdeckRoot, 'lib', 'install', 'ctdeck-install.js');
+const manageScript = join(ctdeckRoot, 'lib', 'manage', 'ctdeck-manage.js');
+
+program
+  .name('ctdeck')
+  .description('Claude Tool Deck - Complete Development Environment Lifecycle Manager')
+  .version(packageJson.version);
+
+// Helper functions
+function commandExists(command) {
+  try {
+    execSync(`which ${command}`, { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function runSubTool(toolPath, args = []) {
+  return new Promise((resolve) => {
+    const child = spawn('node', [toolPath, ...args], {
+      stdio: 'inherit'
+    });
+
+    child.on('close', (code) => {
+      resolve(code === 0);
+    });
+
+    child.on('error', (error) => {
+      console.error(chalk.red(`❌ Failed to run tool: ${error.message}`));
+      resolve(false);
+    });
+  });
+}
+
+function runBashScript(scriptPath, args = []) {
+  return new Promise((resolve) => {
+    const child = spawn('bash', [scriptPath, ...args], {
+      stdio: 'inherit'
+    });
+
+    child.on('close', (code) => {
+      resolve(code === 0);
+    });
+
+    child.on('error', (error) => {
+      console.error(chalk.red(`❌ Failed to run script: ${error.message}`));
+      resolve(false);
+    });
+  });
+}
+
+// Core commands
+program
+  .command('discover')
+  .description('Run tool discovery and show results')
+  .option('-q, --quiet', 'Show minimal output')
+  .option('--json', 'Output results as JSON')
+  .action(async (options) => {
+    console.log(chalk.blue('🔍 Discovering tools...'));
+    try {
+      const results = await engine.discover();
+      if (options.json) {
+        console.log(JSON.stringify(results, null, 2));
+      } else {
+        console.log(chalk.green('✅ Discovery complete'));
+        console.log(`Found ${results.discovered.mcpServers ? Object.keys(results.discovered.mcpServers).length : 0} MCP servers`);
+        console.log(`Found ${results.discovered.agents?.count || 0} AI agents`);
+        console.log(`Found ${results.discovered.systemTools ? Object.keys(results.discovered.systemTools).length : 0} system tools`);
+      }
+    } catch (error) {
+      console.error(chalk.red('❌ Discovery failed:'), error.message);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('init')
+  .description('Initialize project with tool discovery and configuration')
+  .option('--force', 'Overwrite existing configuration files')
+  .action(async (options) => {
+    console.log(chalk.blue('🚀 Initializing project...'));
+    try {
+      const results = await engine.discover();
+      await bridge.generateConfig(results, { force: options.force });
+      console.log(chalk.green('✅ Project initialized with discovered tools'));
+      console.log(chalk.dim('Generated files: .claude.json, CLAUDE.md'));
+    } catch (error) {
+      console.error(chalk.red('❌ Initialization failed:'), error.message);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('status')
+  .description('Show current environment and tool status')
+  .action(async () => {
+    console.log(chalk.blue('📊 Current Status'));
+    try {
+      const results = await engine.discover();
+      const status = engine.getStatus(results);
+      console.log(status);
+    } catch (error) {
+      console.error(chalk.red('❌ Status check failed:'), error.message);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('list')
+  .description('List all available tools')
+  .option('--category <type>', 'Filter by category (mcp, vscode, system, agents)')
+  .action(async (options) => {
+    try {
+      const results = await engine.discover();
+      const tools = engine.listTools(results, options.category);
+      console.log(tools);
+    } catch (error) {
+      console.error(chalk.red('❌ List failed:'), error.message);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('agents')
+  .description('List all available AI agents')
+  .action(async () => {
+    try {
+      const results = await engine.discover();
+      const agents = engine.listAgents(results);
+      console.log(agents);
+    } catch (error) {
+      console.error(chalk.red('❌ Agent list failed:'), error.message);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('deal')
+  .description('Copy global tools configuration to local project')
+  .action(async () => {
+    console.log(chalk.blue('🎴 Dealing global tools to local project...'));
+    try {
+      await bridge.dealGlobalTools();
+      console.log(chalk.green('✅ Global tools copied to local project'));
+    } catch (error) {
+      console.error(chalk.red('❌ Deal failed:'), error.message);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('shuffle')
+  .description('Refresh tool inventory and update configurations')
+  .action(async () => {
+    console.log(chalk.blue('🔄 Shuffling tool inventory...'));
+    try {
+      const results = await engine.discover();
+      await bridge.updateConfig(results);
+      console.log(chalk.green('✅ Tool inventory refreshed'));
+    } catch (error) {
+      console.error(chalk.red('❌ Shuffle failed:'), error.message);
+      process.exit(1);
+    }
+  });
+
+// Phase 2 Commands - Bootstrap and Authentication
+
+program
+  .command('bootstrap')
+  .description('Bootstrap fresh macOS installation with system prerequisites')
+  .option('--debug', 'Enable debug output')
+  .action(async (options) => {
+    console.log(chalk.blue('🚀 Starting system bootstrap...'));
+
+    if (!existsSync(bootstrapScript)) {
+      console.error(chalk.red('❌ Bootstrap script not found'));
+      process.exit(1);
+    }
+
+    const env = options.debug ? { ...process.env, CTDECK_DEBUG: '1' } : process.env;
+
+    const child = spawn('bash', [bootstrapScript], {
+      stdio: 'inherit',
+      env
+    });
+
+    child.on('close', (code) => {
+      if (code === 0) {
+        console.log(chalk.green('\n✅ Bootstrap completed successfully!'));
+        console.log(chalk.blue('🔄 Next: Run \'ctdeck auth setup\' to authenticate services'));
+      } else {
+        console.error(chalk.red('\n❌ Bootstrap failed'));
+        process.exit(1);
+      }
+    });
+
+    child.on('error', (error) => {
+      console.error(chalk.red(`❌ Bootstrap error: ${error.message}`));
+      process.exit(1);
+    });
+  });
+
+// Authentication commands
+program
+  .command('auth <action>')
+  .description('Authentication management (setup, status, login, repair)')
+  .argument('[service]', 'Service name for login/repair commands')
+  .action(async (action, service) => {
+    if (!existsSync(authScript)) {
+      console.error(chalk.red('❌ Authentication script not found'));
+      process.exit(1);
+    }
+
+    const args = [action];
+    if (service) args.push(service);
+
+    const success = await runSubTool(authScript, args);
+    process.exit(success ? 0 : 1);
+  });
+
+// Phase 3 Commands - Installation Management
+
+program
+  .command('install <stack>')
+  .description('Install development stacks (ai-stack, mcp-core, claude-code, vscode-ai-extensions)')
+  .action(async (stack) => {
+    if (!existsSync(installScript)) {
+      console.error(chalk.red('❌ Installation script not found'));
+      console.error(chalk.dim('This feature is available in ctdeck Phase 3'));
+      process.exit(1);
+    }
+
+    const args = ['stack', stack];
+    const success = await runSubTool(installScript, args);
+    process.exit(success ? 0 : 1);
+  });
+
+// Installation management commands
+program
+  .command('install-list')
+  .alias('list-stacks')
+  .description('List all available installation stacks')
+  .action(async () => {
+    if (!existsSync(installScript)) {
+      console.error(chalk.red('❌ Installation script not found'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(installScript, ['list']);
+    process.exit(success ? 0 : 1);
+  });
+
+program
+  .command('install-status')
+  .description('Show installation status for all stacks')
+  .action(async () => {
+    if (!existsSync(installScript)) {
+      console.error(chalk.red('❌ Installation script not found'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(installScript, ['status']);
+    process.exit(success ? 0 : 1);
+  });
+
+program
+  .command('uninstall <stack>')
+  .description('Uninstall a development stack')
+  .action(async (stack) => {
+    if (!existsSync(installScript)) {
+      console.error(chalk.red('❌ Installation script not found'));
+      process.exit(1);
+    }
+
+    const args = ['uninstall', stack];
+    const success = await runSubTool(installScript, args);
+    process.exit(success ? 0 : 1);
+  });
+
+// Phase 4 Commands - Maintenance & Intelligence
+
+program
+  .command('update')
+  .description('Update all development tools to latest versions')
+  .action(async () => {
+    if (!existsSync(manageScript)) {
+      console.error(chalk.red('❌ Maintenance script not found'));
+      console.error(chalk.dim('This feature is available in ctdeck Phase 4'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(manageScript, ['update']);
+    process.exit(success ? 0 : 1);
+  });
+
+program
+  .command('health-check')
+  .alias('health')
+  .description('Comprehensive development environment health check')
+  .action(async () => {
+    if (!existsSync(manageScript)) {
+      console.error(chalk.red('❌ Maintenance script not found'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(manageScript, ['health-check']);
+    process.exit(success ? 0 : 1);
+  });
+
+program
+  .command('backup-config')
+  .alias('backup')
+  .description('Backup current ctdeck configuration')
+  .action(async () => {
+    if (!existsSync(manageScript)) {
+      console.error(chalk.red('❌ Maintenance script not found'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(manageScript, ['backup-config']);
+    process.exit(success ? 0 : 1);
+  });
+
+program
+  .command('cleanup')
+  .description('Remove unused tools, old backups, and clear caches')
+  .action(async () => {
+    if (!existsSync(manageScript)) {
+      console.error(chalk.red('❌ Maintenance script not found'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(manageScript, ['cleanup']);
+    process.exit(success ? 0 : 1);
+  });
+
+program
+  .command('recommend')
+  .alias('recommendations')
+  .description('Generate intelligent tool recommendations')
+  .action(async () => {
+    if (!existsSync(manageScript)) {
+      console.error(chalk.red('❌ Maintenance script not found'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(manageScript, ['recommend']);
+    process.exit(success ? 0 : 1);
+  });
+
+program
+  .command('list-backups')
+  .description('List all available configuration backups')
+  .action(async () => {
+    if (!existsSync(manageScript)) {
+      console.error(chalk.red('❌ Maintenance script not found'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(manageScript, ['list-backups']);
+    process.exit(success ? 0 : 1);
+  });
+
+// Enhanced status command that includes Phase 2, 3 & 4 info
+const originalStatusAction = program.commands.find(cmd => cmd.name() === 'status')?.action;
+if (originalStatusAction) {
+  program.commands = program.commands.filter(cmd => cmd.name() !== 'status');
+}
+
+program
+  .command('status')
+  .description('Show complete environment and tool status')
+  .action(async () => {
+    console.log(chalk.blue('📊 ctdeck Complete Environment Status'));
+    console.log(chalk.blue('=====================================\n'));
+
+    // Phase 1: Discovery status
+    try {
+      const results = await engine.discover();
+      const status = engine.getStatus(results);
+      console.log(status);
+    } catch (error) {
+      console.log(chalk.red('❌ Discovery failed:', error.message));
+    }
+
+    // Phase 2: System prerequisites status
+    console.log(chalk.yellow('🛠️  System Prerequisites:'));
+    const prerequisites = ['git', 'node', 'npm', 'python3', 'pip3', 'brew'];
+
+    prerequisites.forEach(tool => {
+      const available = commandExists(tool);
+      const icon = available ? '✅' : '❌';
+      console.log(`  ${icon} ${tool}`);
+    });
+
+    // Phase 2: Authentication status
+    console.log(chalk.yellow('\n🔐 Authentication Status:'));
+    if (existsSync(authScript)) {
+      console.log(chalk.dim('  Run \'ctdeck auth status\' for detailed authentication info'));
+
+      // Quick GitHub check
+      try {
+        execSync('gh auth status', { stdio: 'ignore' });
+        console.log('  ✅ GitHub CLI authenticated');
+      } catch {
+        console.log('  ❌ GitHub CLI not authenticated');
+      }
+    } else {
+      console.log('  ❌ Authentication system not available');
+    }
+
+    // Phase 3: Installation status
+    console.log(chalk.yellow('\n📦 Installation Status:'));
+    if (existsSync(installScript)) {
+      console.log(chalk.dim('  Run \'ctdeck install-status\' for detailed installation info'));
+
+      // Quick check for common installations
+      try {
+        if (commandExists('claude')) {
+          console.log('  ✅ Claude Code CLI installed');
+        } else {
+          console.log('  ❌ Claude Code CLI not installed');
+        }
+      } catch {
+        console.log('  ❌ Claude Code CLI not installed');
+      }
+    } else {
+      console.log('  ❌ Installation system not available (Phase 3)');
+    }
+
+    // Phase 4: Maintenance status
+    console.log(chalk.yellow('\n🔧 Maintenance Status:'));
+    if (existsSync(manageScript)) {
+      console.log(chalk.dim('  Run \'ctdeck health-check\' for comprehensive environment health'));
+
+      // Quick check for maintenance features
+      const healthFile = join(os.homedir(), '.ctdeck', 'manage', 'health-status.json');
+      if (existsSync(healthFile)) {
+        try {
+          const health = JSON.parse(readFileSync(healthFile, 'utf8'));
+          const statusIcon = health.overall === 'healthy' ? '✅' :
+                           health.overall === 'needs_attention' ? '⚠️' : '❌';
+          console.log(`  ${statusIcon} Overall Health: ${health.overall.replace('_', ' ')}`);
+        } catch {
+          console.log('  ❓ Health status unknown');
+        }
+      } else {
+        console.log('  ❓ No health check performed yet');
+      }
+    } else {
+      console.log('  ❌ Maintenance system not available (Phase 4)');
+    }
+
+    console.log(chalk.blue('\n🔄 Available Commands:'));
+    console.log('  ctdeck bootstrap         - Set up system prerequisites');
+    console.log('  ctdeck auth setup        - Authenticate development services');
+    console.log('  ctdeck install ai-stack  - Install complete AI development environment');
+    console.log('  ctdeck install-list      - Show available installation stacks');
+    console.log('  ctdeck update           - Update all development tools');
+    console.log('  ctdeck health-check     - Comprehensive environment health check');
+    console.log('  ctdeck recommend        - Get intelligent tool recommendations');
+    console.log('  ctdeck discover         - Discover available tools');
+    console.log('  ctdeck init             - Initialize project configuration');
+  });
+
+program.parse();

@@ -1,0 +1,851 @@
+Looking at your conversation, you've identified the core architectural challenges perfectly. Let me address each of your questions with practical solutions:
+1. The Discovery Problem: "What Tools Do I Have?"
+You're absolutely right - a new project has no awareness of the global tools. Here's how to solve this:
+Solution: Tool Manifest & Discovery Command
+Create a discovery mechanism that Claude Code can query:
+bash# In any project directory
+claude-toolkit discover
+
+# Output:
+Available Global Tools:
+  ✓ MCP Servers: filesystem, memory, fetch
+  ✓ Code Quality: ESLint, Prettier configs
+  ✓ Methodologies: SPARC framework
+  ✓ Templates: 15 project templates available
+  
+Project Status:
+  ⚠ No local .claude.json found
+  → Run 'claude-toolkit init' to enable these tools
+Then in your CLAUDE.md or initial project message:
+markdown## Available Tools
+Run `claude-toolkit discover` in terminal to see all available global tools.
+2. The Three-Part Architecture
+A. Installation System
+bash~/.claude-toolkit/
+├── installer/
+│   ├── install.sh              # Main installer
+│   ├── requirements.txt        # Python deps for MCP servers
+│   ├── package.json           # Node deps for tools
+│   └── post-install.sh        # Configuration setup
+The installer would:
+
+Install MCP servers (filesystem, memory, etc.)
+Set up Python/Node environments
+Create the global config structure
+Add claude-toolkit to PATH
+
+B. Tool Availability System
+For Existing Projects:
+bashclaude-toolkit status
+# Shows what's available vs what's active
+
+claude-toolkit activate
+# Adds/updates local .claude.json with global tools
+For New Projects:
+bashclaude-toolkit init [--template=type]
+# Creates local configs inheriting from global
+# Adds discovery instructions to CLAUDE.md
+C. Integration Approaches
+Here are your options, ranked by practicality:
+Option 1: Hybrid Local/Global (Recommended)
+json// Local .claude.json
+{
+  "mcpServers": {
+    // Local project-specific servers
+  },
+  "extends": "~/.claude-toolkit/configs/global.json"  // If Claude Code supported this
+}
+Since Claude Code doesn't support extends, we simulate it:
+bash# claude-toolkit init creates:
+.claude.json (merged from global + local)
+.claude-toolkit.lock (tracks what came from global)
+Option 2: Pre-Launch Wrapper
+bash# Instead of 'claude'
+claude-toolkit open .
+# This ensures configs are in place before Claude Code starts
+Option 3: Git Hooks Style
+bash# In project's package.json
+"scripts": {
+  "claude:setup": "claude-toolkit sync",
+  "predev": "npm run claude:setup"
+}
+Practical Implementation Path
+Start with this minimal viable system:
+Phase 1: Core Tools
+
+Build installer script that sets up MCP servers
+Create claude-toolkit CLI with basic commands:
+
+discover - Show available tools
+init - Set up new project
+sync - Update existing project
+
+
+
+Phase 2: Smart Integration
+javascript// claude-toolkit-config.js
+module.exports = {
+  autoSync: true,           // Auto-update on project open
+  preserveLocal: true,      // Don't override local customizations
+  tools: {
+    mcp: ['filesystem', 'memory'],
+    linters: ['eslint', 'prettier'],
+    frameworks: ['SPARC']
+  }
+}
+Phase 3: Project Templates
+bashclaude-toolkit init --template=react
+# Sets up React-specific Claude configurations
+The Key Insight
+Since you can't control Claude Code's precedence rules, embrace them:
+
+Use the global system as a source not a runtime
+Copy/sync to local as needed
+Track what came from global vs local
+Make updates explicit but easy
+
+Would you like me to start building out any of these components? The discovery system and basic CLI would be a good starting point.RetryJCwould either https://github.com/binarybcc/ctdiscovery/tree/feature/claude-tools-cli-simple  or https://github.com/binarybcc/ctdiscovery/tree/main be useful in the discovery phase?EditInvestigated GitHub branches for potential discovery system utility.The user is asking about two GitHub branches that appear to be related to a "ctdiscovery" project - likely a Claude Tools discovery system. They want to know if either of these would be useful for the discovery phase of the system we've been discussing.
+I should use web_fetch to look at these repositories and understand what they contain, then evaluate how they might fit into the discovery system we've been discussing.
+Let me fetch both branches to see what they contain.I'll examine both branches to see how they might help with your discovery system. Let me fetch the repositories to understand what you've already built.Fetched GitHub - binarybcc/ctdiscovery at feature/claude-tools-cli-simplegithub.comNow let me fetch the main branch to compare:Now let me fetch the main branch to compare:Fetched GitHub - binarybcc/ctdiscovery: AI Development Environment Status Dashboard - Non-destructive tool discovery for AI-assisted developmentgithub.comAnalyzed ctdiscovery branches for discovery phase relevance.Excellent! Now I have a good understanding of both branches. Let me analyze what ctdiscovery offers and how it relates to the discovery phase we were discussing.
+Both branches appear to be the same core ctdiscovery project with similar features. The main differences seem to be:
+
+The feature/claude-tools-cli-simple branch emphasizes the CLI interface more
+Both provide tool discovery, MCP server detection, VSCode extension scanning
+Both generate context files and conversation starters for Claude
+
+This is highly relevant to the discovery phase of the system we were discussing. Let me provide a comprehensive analysis.Yes! CTDiscovery is perfect for your discovery phase
+Both branches provide exactly what you need for the discovery component. Here's how CTDiscovery maps to your requirements:
+What CTDiscovery Already Solves
+✅ Tool Discovery
+
+Scans for MCP servers (filesystem, memory, etc.)
+Detects VSCode extensions (including AI tools)
+Identifies system tools (git, node, python, etc.)
+Finds Claude-specific configurations
+
+✅ Context Generation
+
+Creates .ctdiscovery-context.md - detailed environment summary
+Generates .ctdiscovery-conversation-starter.txt - perfect for informing Claude
+Outputs JSON format for programmatic integration
+
+✅ Cross-Platform
+
+Works on macOS, Windows, Linux
+Smart path detection for each OS
+Handles VSCode variants (Code, Insiders, VSCodium)
+
+How to Integrate CTDiscovery into Your Global System
+1. Use CTDiscovery as the Discovery Engine
+bash# Your ~/.claude-toolkit structure
+~/.claude-toolkit/
+├── discovery/          # CTDiscovery lives here
+│   └── ctdiscovery/
+├── templates/
+│   └── CLAUDE.md       # Include ctdiscovery output
+└── scripts/
+    └── init-project.sh # Calls ctdiscovery
+2. Modify Your Project Init to Use CTDiscovery
+bash#!/bin/bash
+# init-project.sh
+
+# Run discovery
+ctd --json > .claude-tools-inventory.json
+ctd --conversation-starter > .claude-context.txt
+
+# Create/update CLAUDE.md with discovery results
+cat > CLAUDE.md << EOF
+# Project Context
+
+## Available Tools (Auto-discovered)
+$(cat .claude-context.txt)
+
+## Global Tools Available
+- Run \`ctd\` to see current environment
+- Run \`claude-toolkit sync\` to update configurations
+
+[Your existing CLAUDE.md content...]
+EOF
+3. Solve the "What Do I Have?" Problem
+javascript// In your .claude.json or project config
+{
+  "discovery": {
+    "lastScan": "2024-01-15T10:30:00Z",
+    "command": "ctd --json",
+    "contextFile": ".ctdiscovery-context.md"
+  }
+}
+Then in your initial Claude conversation:
+markdown## Tool Discovery
+Run `ctd` in terminal to see all available tools.
+Context file: .ctdiscovery-context.md (auto-generated)
+Which Branch to Use?
+Both branches appear functionally similar, but I'd recommend:
+Start with main branch - It's the stable release and has everything you need:
+
+Tool discovery ✓
+MCP server detection ✓
+Context generation ✓
+Conversation starters ✓
+
+Integration Architecture
+mermaidgraph TD
+    A[claude-toolkit init] --> B[CTDiscovery Scan]
+    B --> C[Generate Context Files]
+    C --> D[Update CLAUDE.md]
+    C --> E[Update .claude.json]
+    D --> F[Claude Code Reads Local Config]
+    E --> F
+    G[ctd watch] --> H[Auto-refresh every 30s]
+    H --> C
+Practical Next Steps
+
+Install CTDiscovery globally:
+
+bash   npm install -g https://github.com/binarybcc/ctdiscovery.git
+
+Create wrapper in your claude-toolkit:
+
+bash   # claude-toolkit discover
+   ctd --conversation-starter > .claude-current-tools.txt
+   echo "Tools discovered. Context saved to .claude-current-tools.txt"
+
+Enhance with project-specific context:
+
+bash   # Combine global + discovered tools
+   claude-toolkit init --discover
+   # This runs ctd AND adds your global templates
+The Missing Piece CTDiscovery Doesn't Solve
+CTDiscovery discovers what's installed, but doesn't handle:
+
+Installing new MCP servers
+Setting up the initial environment
+Managing tool versions
+Syncing configurations between machines
+
+That's where your installer system comes in - CTDiscovery for discovery, your system for installation and management.
+Want me to help create the integration scripts that connect CTDiscovery to your global toolkit system?RetryJCHEre is what has been built so far for the later phases
+https://github.com/binarybcc/claude-dev-installerEditFetching repository to understand project implementationThe user is showing me their claude-dev-installer project which appears to be the implementation of the "later phases" they mentioned. Let me fetch this repository to understand what they've built so far and how it integrates with the discovery system.Fetched GitHub - binarybcc/claude-dev-installer: 🚀 Professional installer for Claude-powered development environments on macOS. 54 AI agents, 5 MCP servers, complete setup in 2 minutes.github.comMapped integration strategy for AI development tools and systems.Excellent! Now I can see the full picture. The user has built:
+
+CTDiscovery - The discovery/awareness system that scans and reports what tools are available
+claude-dev-installer - The installation and setup system that actually installs and configures everything
+
+These two projects complement each other perfectly:
+
+claude-dev-installer installs 54 AI agents, 5 MCP servers, VSCode extensions, etc.
+CTDiscovery can then scan and report what's been installed and available
+
+The key integration challenge is making sure that:
+
+New projects know what they've inherited from the global installation
+Claude Code is informed about available tools when starting
+Local project settings can extend (not replace) global settings
+
+Let me provide a comprehensive integration strategy.Excellent! Now I see the complete picture. You've built:
+
+claude-dev-installer - The installation system (54 AI agents, 5 MCP servers, complete setup)
+CTDiscovery - The discovery/awareness system
+
+These two projects are perfectly complementary! Here's how to integrate them into a cohesive system:
+The Complete Architecture
+mermaidgraph TD
+    A[claude-dev-installer] -->|Installs| B[Global Tools & Configs]
+    B --> C[~/.claude-global/]
+    B --> D[~/Claude/MCP/]
+    B --> E[VSCode Extensions]
+    
+    F[CTDiscovery] -->|Discovers| B
+    F --> G[Tool Inventory]
+    F --> H[Context Generation]
+    
+    I[New Project] --> J[claude-toolkit init]
+    J --> F
+    J --> K[Local .claude.json]
+    J --> L[Local CLAUDE.md]
+    
+    G --> K
+    H --> L
+Integration Strategy
+1. Enhance the Installer to Include CTDiscovery
+Add to your install.sh:
+bash# After installing all MCP servers and tools...
+echo "🔍 Installing tool discovery system..."
+npm install -g https://github.com/binarybcc/ctdiscovery.git
+
+# Run initial discovery
+echo "📊 Running initial tool discovery..."
+ctd --json > ~/.claude-global/installed-tools.json
+ctd --conversation-starter > ~/.claude-global/tool-context.txt
+
+echo "✅ Tool discovery system installed"
+2. Create the Bridge Script: claude-toolkit
+Create ~/.claude-global/bin/claude-toolkit:
+bash#!/bin/bash
+
+CLAUDE_GLOBAL="$HOME/.claude-global"
+PROJECT_DIR=$(pwd)
+
+case "$1" in
+  init)
+    echo "🚀 Initializing Claude project..."
+    
+    # Run discovery
+    echo "🔍 Discovering available tools..."
+    ctd --json > .claude-tools.json
+    ctd --conversation-starter > .claude-context.txt
+    
+    # Check for existing .claude.json
+    if [ -f ".claude.json" ]; then
+      echo "⚠️  Found existing .claude.json"
+      read -p "Merge with global tools? (y/n): " -n 1 -r
+      echo
+      if [[ $REPLY =~ ^[Yy]$ ]]; then
+        # Merge logic here
+        cp .claude.json .claude.json.backup
+        # Use jq to merge global and local
+      fi
+    else
+      # Copy global template
+      cp "$CLAUDE_GLOBAL/templates/.claude.json" .
+    fi
+    
+    # Create/Update CLAUDE.md
+    cat > CLAUDE.md << 'EOF'
+# Project Context
+
+## 🔧 Available Tools (Auto-discovered)
+Run `ctd` to see current tool inventory.
+
+### Installed MCP Servers:
+- github (GitHub operations)
+- memory (Persistent memory)
+- context7 (Knowledge library)
+- flow-nexus (Agent orchestration)
+- sequential-thinking (Chain-of-thought)
+
+### AI Agents Available (54 total):
+Run `claude-toolkit list-agents` to see all agents.
+
+## 📊 Current Environment
+EOF
+    cat .claude-context.txt >> CLAUDE.md
+    cat "$CLAUDE_GLOBAL/templates/CLAUDE-base.md" >> CLAUDE.md
+    
+    echo "✅ Project initialized with global tools"
+    ;;
+    
+  discover)
+    echo "🔍 Running tool discovery..."
+    ctd
+    ;;
+    
+  sync)
+    echo "🔄 Syncing with global configuration..."
+    # Update local configs with latest global
+    ;;
+    
+  list-agents)
+    echo "🤖 Available AI Agents:"
+    ls -la "$HOME/Claude/MCP/flow-nexus/agents/" | grep "\.md$"
+    ;;
+    
+  status)
+    echo "📊 Claude Toolkit Status"
+    echo "Global Config: $CLAUDE_GLOBAL"
+    echo "Current Project: $PROJECT_DIR"
+    echo ""
+    echo "Quick Discovery:"
+    ctd --quiet
+    ;;
+    
+  *)
+    echo "Claude Toolkit - Bridge between global tools and local projects"
+    echo ""
+    echo "Commands:"
+    echo "  init        - Initialize project with global tools"
+    echo "  discover    - Run CTDiscovery tool scan"
+    echo "  sync        - Update from global configuration"
+    echo "  list-agents - Show available AI agents"
+    echo "  status      - Show current status"
+    ;;
+esac
+3. Solve the Discovery Problem
+Create an auto-discovery file that Claude reads on startup:
+.claude-startup.md (generated by claude-toolkit init):
+markdown## 🚀 Project Tools Status
+
+This project has access to the following tools via claude-dev-installer:
+
+### MCP Servers (5 active):
+- ✅ github - GitHub operations
+- ✅ memory - Persistent storage
+- ✅ context7 - Knowledge library (32% token savings)
+- ✅ flow-nexus - 54 AI agents
+- ✅ sequential-thinking - Chain-of-thought reasoning
+
+### Quick Commands:
+- `ctd` - See all available tools
+- `claude-toolkit status` - Check toolkit status
+- `claude-toolkit list-agents` - See 54 available agents
+
+### Last Discovery Scan:
+[Timestamp and summary from CTDiscovery]
+4. Handle the Local vs Global Problem
+Since Claude Code gives local precedence, create a smart merge system:
+javascript// merge-configs.js (part of claude-toolkit)
+const fs = require('fs');
+const globalConfig = require('~/.claude-global/templates/.claude.json');
+const localConfig = require('./.claude.json');
+
+// Merge strategy: Local additions + Global base
+const merged = {
+  mcpServers: {
+    ...globalConfig.mcpServers,  // Global servers first
+    ...localConfig.mcpServers     // Local overrides/additions
+  },
+  // Track source for debugging
+  _sources: {
+    global: Object.keys(globalConfig.mcpServers),
+    local: Object.keys(localConfig.mcpServers)
+  }
+};
+
+fs.writeFileSync('.claude.json', JSON.stringify(merged, null, 2));
+console.log('Merged configuration saved');
+5. Integration Workflow
+bash# One-time setup (on new Mac)
+curl -fsSL [url]/claude-dev-installer.sh | bash
+# This installs everything INCLUDING CTDiscovery
+
+# For each new project
+cd my-new-project
+claude-toolkit init
+# This runs CTDiscovery and sets up local configs
+
+# Check what's available
+ctd
+# or
+claude-toolkit status
+
+# When tools are updated globally
+claude-toolkit sync
+The Key Innovation
+Your system solves the three core problems:
+
+Installation → claude-dev-installer handles this
+Discovery → CTDiscovery handles this
+Integration → claude-toolkit bridges them
+
+Immediate Next Steps
+
+Add CTDiscovery to your installer:
+
+bash   # In install.sh, after MCP server setup
+   npm install -g https://github.com/binarybcc/ctdiscovery.git
+
+Create the claude-toolkit bridge script (I can help write this)
+Add discovery output to your CLAUDE.md template:
+
+markdown   ## Available Tools
+   <!-- Auto-generated by CTDiscovery -->
+
+Test the workflow:
+
+Install on fresh system
+Create new project
+Run claude-toolkit init
+Verify Claude sees all tools
+
+
+
+This creates a professional, distributable system where:
+
+Installation is handled by claude-dev-installer
+Discovery is handled by CTDiscovery
+Integration is handled by claude-toolkit
+Claude Code always knows what's available
+
+Want me to help create the claude-toolkit bridge script that ties everything together?RetryJCcan we extract from the codebase of https://github.com/binarybcc/ctdiscovery/tree/feature/claude-tools-cli-simple  (which is actually refactored version of main with some enhancements) and use that in our dev install/maintenance tool plans?EditExtracting and integrating CTDiscovery code into dev toolThe user wants to extract code from the CTDiscovery feature branch and integrate it directly into their claude-dev-installer system, rather than using CTDiscovery as a separate dependency. This makes sense - they could have better control and integration by incorporating the discovery functionality directly into their installer/maintenance tool.
+Let me fetch more details about the actual code structure of the CTDiscovery feature branch to see what components could be extracted and integrated.Failed to fetch https://raw.githubusercontent.com/binarybcc/ctdiscovery/feature/claude-tools-cli-simple/package.jsonStrategized extracting CTDiscovery features for dev installer integration.I need to work with what I know about the CTDiscovery project from the previous fetches. The user wants to extract the core discovery functionality from CTDiscovery and integrate it directly into their claude-dev-installer rather than having it as a separate dependency. This would create a more cohesive, single-tool solution.
+Based on what I've seen, CTDiscovery has:
+
+Scanner modules for different tool types (MCP servers, VSCode extensions, system tools)
+Dashboard/display functionality
+Context generation for Claude
+Cross-platform support
+
+They want to extract these capabilities and build them into their installer/maintenance tool.Absolutely! Extracting CTDiscovery's core functionality and integrating it directly into your claude-dev-installer makes perfect sense. This would create a single, cohesive tool instead of managing two separate projects. Let me outline how to extract and integrate the key components:
+Core Components to Extract from CTDiscovery
+1. Scanner Modules (The Heart of Discovery)
+Create ~/.claude-global/lib/scanners/:
+javascript// mcp-scanner.js - Extract from CTDiscovery
+class MCPScanner {
+  async scan() {
+    const mcpPath = path.join(os.homedir(), 'Claude', 'MCP');
+    const servers = [];
+    
+    try {
+      // Scan for MCP server installations
+      const entries = await fs.readdir(mcpPath);
+      for (const entry of entries) {
+        const serverPath = path.join(mcpPath, entry);
+        const packagePath = path.join(serverPath, 'package.json');
+        
+        if (await this.fileExists(packagePath)) {
+          const pkg = JSON.parse(await fs.readFile(packagePath, 'utf8'));
+          servers.push({
+            name: entry,
+            version: pkg.version,
+            active: await this.isServerActive(entry),
+            path: serverPath
+          });
+        }
+      }
+    } catch (error) {
+      // Graceful degradation
+    }
+    
+    return { servers, scanTime: Date.now() };
+  }
+}
+javascript// vscode-scanner.js - Extract VSCode extension detection
+class VSCodeScanner {
+  getExtensionPaths() {
+    const paths = [];
+    const platform = process.platform;
+    
+    if (platform === 'darwin') {
+      paths.push(
+        path.join(os.homedir(), '.vscode/extensions'),
+        path.join(os.homedir(), 'Library/Application Support/Code/User/extensions')
+      );
+    } else if (platform === 'win32') {
+      paths.push(
+        path.join(process.env.USERPROFILE, '.vscode/extensions')
+      );
+    } else {
+      paths.push(
+        path.join(os.homedir(), '.vscode/extensions'),
+        path.join(os.homedir(), '.config/Code/User/extensions')
+      );
+    }
+    
+    return paths;
+  }
+  
+  async scan() {
+    const extensions = [];
+    const paths = this.getExtensionPaths();
+    
+    for (const extPath of paths) {
+      if (await this.fileExists(extPath)) {
+        const entries = await fs.readdir(extPath);
+        for (const entry of entries) {
+          const manifestPath = path.join(extPath, entry, 'package.json');
+          if (await this.fileExists(manifestPath)) {
+            const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
+            extensions.push({
+              name: manifest.displayName || manifest.name,
+              publisher: manifest.publisher,
+              version: manifest.version,
+              ai_related: this.isAIExtension(manifest)
+            });
+          }
+        }
+      }
+    }
+    
+    return { extensions, count: extensions.length };
+  }
+}
+2. Unified Discovery Engine
+Create ~/.claude-global/lib/discovery-engine.js:
+javascript#!/usr/bin/env node
+
+const MCPScanner = require('./scanners/mcp-scanner');
+const VSCodeScanner = require('./scanners/vscode-scanner');
+const SystemScanner = require('./scanners/system-scanner');
+const AgentScanner = require('./scanners/agent-scanner');
+
+class DiscoveryEngine {
+  constructor() {
+    this.scanners = {
+      mcp: new MCPScanner(),
+      vscode: new VSCodeScanner(),
+      system: new SystemScanner(),
+      agents: new AgentScanner()  // Your 54 AI agents
+    };
+  }
+  
+  async discover(options = {}) {
+    const results = {
+      timestamp: new Date().toISOString(),
+      environment: {
+        platform: process.platform,
+        node: process.version,
+        cwd: process.cwd()
+      },
+      tools: {}
+    };
+    
+    // Run all scanners in parallel for speed
+    const scanPromises = Object.entries(this.scanners).map(async ([name, scanner]) => {
+      try {
+        const start = Date.now();
+        const data = await scanner.scan();
+        return {
+          name,
+          data,
+          scanTime: Date.now() - start,
+          status: 'success'
+        };
+      } catch (error) {
+        return {
+          name,
+          error: error.message,
+          status: 'failed'
+        };
+      }
+    });
+    
+    const scanResults = await Promise.all(scanPromises);
+    
+    // Process results
+    for (const result of scanResults) {
+      results.tools[result.name] = result.data;
+    }
+    
+    // Generate context if requested
+    if (options.generateContext) {
+      results.context = this.generateClaudeContext(results);
+    }
+    
+    return results;
+  }
+  
+  generateClaudeContext(results) {
+    let context = '## Development Environment Status\n\n';
+    
+    // MCP Servers
+    if (results.tools.mcp?.servers?.length > 0) {
+      context += '### Active MCP Servers\n';
+      results.tools.mcp.servers.forEach(server => {
+        context += `- ${server.name} (${server.active ? '✅ Active' : '⚠️ Inactive'})\n`;
+      });
+    }
+    
+    // AI Agents
+    if (results.tools.agents?.count > 0) {
+      context += `\n### AI Agents Available: ${results.tools.agents.count}\n`;
+      context += 'Run `claude-dev agents list` to see all agents.\n';
+    }
+    
+    // VSCode Extensions (AI-related only)
+    if (results.tools.vscode?.extensions) {
+      const aiExtensions = results.tools.vscode.extensions.filter(e => e.ai_related);
+      if (aiExtensions.length > 0) {
+        context += '\n### AI Development Extensions\n';
+        aiExtensions.forEach(ext => {
+          context += `- ${ext.name} v${ext.version}\n`;
+        });
+      }
+    }
+    
+    return context;
+  }
+  
+  async watch(interval = 30000) {
+    console.log(`🔍 Watching for changes every ${interval/1000}s...`);
+    
+    setInterval(async () => {
+      const results = await this.discover();
+      // Check for changes and notify
+      this.checkForChanges(results);
+    }, interval);
+  }
+}
+
+module.exports = DiscoveryEngine;
+3. Integrate into claude-dev-installer
+Modify your installer structure:
+bashclaude-dev-installer-package/
+├── install.sh                    # Main installer
+├── uninstall.sh                  # Uninstaller
+├── claude-dev                    # NEW: Unified CLI tool
+├── lib/                          # NEW: Discovery components
+│   ├── discovery-engine.js
+│   └── scanners/
+│       ├── mcp-scanner.js
+│       ├── vscode-scanner.js
+│       ├── system-scanner.js
+│       └── agent-scanner.js
+└── templates/
+    └── CLAUDE.md
+4. Create Unified CLI: claude-dev
+bash#!/usr/bin/env node
+
+const { program } = require('commander');
+const DiscoveryEngine = require('./lib/discovery-engine');
+const chalk = require('chalk');
+
+program
+  .name('claude-dev')
+  .description('Claude Development Environment Manager')
+  .version('2.0.0');
+
+// Discovery command (from CTDiscovery)
+program
+  .command('discover')
+  .alias('scan')
+  .description('Discover installed tools and generate context')
+  .option('-j, --json', 'Output as JSON')
+  .option('-q, --quiet', 'Minimal output')
+  .option('-c, --context', 'Generate Claude context')
+  .action(async (options) => {
+    const engine = new DiscoveryEngine();
+    const results = await engine.discover({ generateContext: true });
+    
+    if (options.json) {
+      console.log(JSON.stringify(results, null, 2));
+    } else if (options.quiet) {
+      console.log(`✅ ${Object.keys(results.tools).length} tool categories scanned`);
+    } else {
+      // Display dashboard (extract from CTDiscovery's display logic)
+      displayDashboard(results);
+    }
+    
+    if (options.context) {
+      fs.writeFileSync('.claude-context.md', results.context);
+      console.log('📄 Context saved to .claude-context.md');
+    }
+  });
+
+// Project initialization (your new functionality)
+program
+  .command('init')
+  .description('Initialize project with Claude tools')
+  .action(async () => {
+    console.log(chalk.blue('🚀 Initializing Claude project...'));
+    
+    // Run discovery first
+    const engine = new DiscoveryEngine();
+    const results = await engine.discover({ generateContext: true });
+    
+    // Create .claude.json with discovered tools
+    const claudeConfig = {
+      mcpServers: {},
+      discoveredAt: results.timestamp
+    };
+    
+    // Add discovered MCP servers to config
+    if (results.tools.mcp?.servers) {
+      results.tools.mcp.servers.forEach(server => {
+        claudeConfig.mcpServers[server.name] = {
+          path: server.path,
+          active: server.active
+        };
+      });
+    }
+    
+    fs.writeFileSync('.claude.json', JSON.stringify(claudeConfig, null, 2));
+    
+    // Create CLAUDE.md with context
+    const claudeMd = `# Project Context\n\n${results.context}\n\n` + 
+                     fs.readFileSync('~/.claude-global/templates/CLAUDE.md', 'utf8');
+    fs.writeFileSync('CLAUDE.md', claudeMd);
+    
+    console.log(chalk.green('✅ Project initialized with Claude tools'));
+  });
+
+// Agent management (your 54 agents)
+program
+  .command('agents <action>')
+  .description('Manage AI agents')
+  .action(async (action) => {
+    if (action === 'list') {
+      const agentPath = path.join(os.homedir(), 'Claude/MCP/flow-nexus/agents');
+      const agents = fs.readdirSync(agentPath).filter(f => f.endsWith('.md'));
+      console.log(chalk.blue('🤖 Available AI Agents:'));
+      agents.forEach(agent => {
+        console.log(`  - ${agent.replace('.md', '')}`);
+      });
+    }
+  });
+
+// Watch mode (from CTDiscovery)
+program
+  .command('watch')
+  .description('Watch for tool changes')
+  .option('-i, --interval <seconds>', 'Update interval', '30')
+  .action(async (options) => {
+    const engine = new DiscoveryEngine();
+    await engine.watch(parseInt(options.interval) * 1000);
+  });
+
+// Status command (combined view)
+program
+  .command('status')
+  .description('Show complete environment status')
+  .action(async () => {
+    const engine = new DiscoveryEngine();
+    const results = await engine.discover({ generateContext: true });
+    
+    console.log(chalk.blue('═══════════════════════════════════════'));
+    console.log(chalk.blue('  Claude Development Environment Status  '));
+    console.log(chalk.blue('═══════════════════════════════════════'));
+    
+    // Display comprehensive status
+    displayDashboard(results);
+    
+    // Show installation status
+    console.log(chalk.yellow('\n📦 Installation Status:'));
+    console.log(`  Claude Dev Installer: v${program.version()}`);
+    console.log(`  Global Config: ~/.claude-global`);
+    console.log(`  MCP Servers: ${results.tools.mcp?.servers?.length || 0}`);
+    console.log(`  AI Agents: ${results.tools.agents?.count || 0}`);
+  });
+
+program.parse();
+5. Update Your Installer
+Modify install.sh to include the discovery system:
+bash# After installing MCP servers and agents...
+
+echo "📦 Installing discovery system..."
+
+# Copy discovery components
+cp -r lib/ "$HOME/.claude-global/lib/"
+
+# Install Node dependencies for discovery
+cd "$HOME/.claude-global"
+npm init -y >/dev/null 2>&1
+npm install commander chalk >/dev/null 2>&1
+
+# Create global claude-dev command
+cat > /usr/local/bin/claude-dev << 'EOF'
+#!/usr/bin/env node
+require("$HOME/.claude-global/claude-dev");
+EOF
+chmod +x /usr/local/bin/claude-dev
+
+echo "✅ Discovery system installed"
+
+# Run initial discovery
+echo "🔍 Running initial tool discovery..."
+claude-dev discover --context
+Benefits of This Integrated Approach
+
+Single Tool - claude-dev handles everything
+No External Dependencies - CTDiscovery code is embedded
+Customized for Your Needs - Discovery tailored to your 54 agents and specific setup
+Unified Maintenance - One codebase to update
+Better Integration - Discovery aware of your specific installation structure
+
+Migration Path
+
+Extract the scanner modules from CTDiscovery
+Adapt them to your directory structure
+Add your agent-specific discovery
+Create the unified claude-dev CLI
+Test on a fresh Mac installation
+
+Want me to help extract specific components from CTDiscovery and adapt them for your installer structure?

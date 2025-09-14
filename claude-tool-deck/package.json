@@ -1,0 +1,35 @@
+{
+  "name": "claude-tool-deck",
+  "version": "1.0.0",
+  "description": "Claude Tool Deck - Unified CLI for discovering and configuring development tools for Claude Code",
+  "main": "lib/discovery/engine.js",
+  "type": "module",
+  "bin": {
+    "ctdeck": "./bin/ctdeck"
+  },
+  "scripts": {
+    "start": "node bin/ctdeck",
+    "test": "node --test lib/test/*.test.js",
+    "lint": "eslint lib/",
+    "format": "prettier --write lib/"
+  },
+  "keywords": [
+    "claude-code",
+    "tool-discovery",
+    "mcp",
+    "development-tools",
+    "cli"
+  ],
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "commander": "^12.0.0",
+    "chalk": "^5.3.0"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0",
+    "prettier": "^3.0.0"
+  }
+}

@@ -406,12 +406,73 @@ setup_git_configuration() {
     fi
 }
 
+install_claude_tool_deck() {
+    log "🎴 Installing Claude Tool Deck..."
+
+    local ctdeck_dir="$SCRIPTS_DIR/claude-tool-deck"
+
+    # Check if we have the claude-tool-deck directory in the installer package
+    if [[ -d "$(dirname "$0")/../claude-tool-deck" ]]; then
+        log "📦 Copying Claude Tool Deck from installer package..."
+        cp -r "$(dirname "$0")/../claude-tool-deck" "$ctdeck_dir"
+
+        # Install dependencies
+        cd "$ctdeck_dir"
+        if command -v npm >/dev/null 2>&1; then
+            npm install --silent 2>/dev/null || {
+                warn "npm install failed for Claude Tool Deck"
+                return 1
+            }
+            log "✅ Claude Tool Deck dependencies installed"
+        else
+            error "npm not available - cannot install Claude Tool Deck dependencies"
+            return 1
+        fi
+
+        # Create symlink in global PATH
+        local ctdeck_bin="$ctdeck_dir/bin/ctdeck"
+        local global_bin="/usr/local/bin/ctdeck"
+
+        if [[ -f "$ctdeck_bin" ]]; then
+            chmod +x "$ctdeck_bin"
+
+            # Create symlink for global access
+            if [[ -w "/usr/local/bin" ]]; then
+                ln -sf "$ctdeck_bin" "$global_bin" 2>/dev/null || {
+                    warn "Could not create global symlink for ctdeck. You may need to run:"
+                    echo "  sudo ln -sf $ctdeck_bin $global_bin"
+                }
+            else
+                warn "Cannot write to /usr/local/bin. You may need to run:"
+                echo "  sudo ln -sf $ctdeck_bin $global_bin"
+            fi
+
+            log "✅ Claude Tool Deck installed successfully"
+
+            # Run initial discovery
+            if "$ctdeck_bin" discover --quiet >/dev/null 2>&1; then
+                log "🔍 Initial tool discovery completed"
+            else
+                warn "Initial tool discovery failed - you can run 'ctdeck discover' manually later"
+            fi
+        else
+            error "ctdeck binary not found after installation"
+            return 1
+        fi
+
+        cd - >/dev/null
+    else
+        warn "Claude Tool Deck not found in installer package - skipping installation"
+        echo "  You can install it manually later from: https://github.com/binarybcc/claude-dev-installer"
+    fi
+}
+
 setup_permissions() {
     log "🔐 Setting up permissions..."
-    
+
     # Make scripts executable
     find "$SCRIPTS_DIR" -name "*.sh" -exec chmod +x {} \; 2>/dev/null || true
-    
+
     warn "⚠️  MANUAL ACTION REQUIRED:"
     echo "   1. Open System Preferences > Security & Privacy > Privacy"
     echo "   2. Grant Terminal full disk access for AppleScript functionality"
@@ -464,15 +525,17 @@ show_completion_message() {
     echo "   ✅ VSCode Extensions (Claude Code, GitLens, etc.)"
     echo "   ✅ CLAUDE.md configuration file"
     echo "   ✅ Context7 knowledge library template"
+    echo "   ✅ Claude Tool Deck (ctdeck) - Tool discovery and configuration CLI"
     echo
     echo "🚀 Next Steps:"
     echo "   1. Restart VSCode to load extensions"
     echo "   2. Run: claude mcp list (to verify MCP servers)"
-    echo "   3. Set up API keys for services you'll use"
-    echo "   4. Review ~/CLAUDE.md for usage patterns"
+    echo "   3. Run: ctdeck status (to check tool discovery)"
+    echo "   4. Set up API keys for services you'll use"
+    echo "   5. Review ~/CLAUDE.md for usage patterns"
     echo
     echo "💡 Quick Start:"
-    echo "   cd ~/src && npx create-sparc init my-project"
+    echo "   cd ~/src && ctdeck init && npx create-sparc init my-project"
     echo
     echo "📖 Documentation:"
     echo "   - SPARC: https://github.com/ruvnet/sparc"
@@ -497,6 +560,7 @@ main() {
     generate_claude_md
     create_context7_library
     setup_git_configuration
+    install_claude_tool_deck
     setup_permissions
     install_uninstaller
     show_completion_message

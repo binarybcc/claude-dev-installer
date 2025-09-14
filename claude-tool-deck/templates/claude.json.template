@@ -1,0 +1,6 @@
+{
+  "mcpServers": {{mcpServersJson}},
+  "version": "1.0.0",
+  "generatedBy": "claude-tool-deck",
+  "timestamp": "{{timestamp}}"
+}
