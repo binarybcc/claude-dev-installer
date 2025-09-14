@@ -18,10 +18,11 @@ const program = new Command();
 const engine = new DiscoveryEngine();
 const bridge = new ConfigBridge();
 
-// Phase 2 tools paths
+// Phase 2 & 3 tools paths
 const ctdeckRoot = dirname(__dirname);
 const bootstrapScript = join(ctdeckRoot, 'lib', 'bootstrap', 'ctdeck-bootstrap.sh');
 const authScript = join(ctdeckRoot, 'lib', 'auth', 'ctdeck-auth.js');
+const installScript = join(ctdeckRoot, 'lib', 'install', 'ctdeck-install.js');
 
 program
   .name('ctdeck')
@@ -241,7 +242,66 @@ program
     process.exit(success ? 0 : 1);
   });
 
-// Enhanced status command that includes Phase 2 info
+// Phase 3 Commands - Installation Management
+
+program
+  .command('install <stack>')
+  .description('Install development stacks (ai-stack, mcp-core, claude-code, vscode-ai-extensions)')
+  .action(async (stack) => {
+    if (!existsSync(installScript)) {
+      console.error(chalk.red('❌ Installation script not found'));
+      console.error(chalk.dim('This feature is available in ctdeck Phase 3'));
+      process.exit(1);
+    }
+
+    const args = ['stack', stack];
+    const success = await runSubTool(installScript, args);
+    process.exit(success ? 0 : 1);
+  });
+
+// Installation management commands
+program
+  .command('install-list')
+  .alias('list-stacks')
+  .description('List all available installation stacks')
+  .action(async () => {
+    if (!existsSync(installScript)) {
+      console.error(chalk.red('❌ Installation script not found'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(installScript, ['list']);
+    process.exit(success ? 0 : 1);
+  });
+
+program
+  .command('install-status')
+  .description('Show installation status for all stacks')
+  .action(async () => {
+    if (!existsSync(installScript)) {
+      console.error(chalk.red('❌ Installation script not found'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(installScript, ['status']);
+    process.exit(success ? 0 : 1);
+  });
+
+program
+  .command('uninstall <stack>')
+  .description('Uninstall a development stack')
+  .action(async (stack) => {
+    if (!existsSync(installScript)) {
+      console.error(chalk.red('❌ Installation script not found'));
+      process.exit(1);
+    }
+
+    const args = ['uninstall', stack];
+    const success = await runSubTool(installScript, args);
+    process.exit(success ? 0 : 1);
+  });
+
+// Enhanced status command that includes Phase 2 & 3 info
 const originalStatusAction = program.commands.find(cmd => cmd.name() === 'status')?.action;
 if (originalStatusAction) {
   program.commands = program.commands.filter(cmd => cmd.name() !== 'status');
@@ -289,11 +349,32 @@ program
       console.log('  ❌ Authentication system not available');
     }
 
+    // Phase 3: Installation status
+    console.log(chalk.yellow('\n📦 Installation Status:'));
+    if (existsSync(installScript)) {
+      console.log(chalk.dim('  Run \'ctdeck install-status\' for detailed installation info'));
+
+      // Quick check for common installations
+      try {
+        if (commandExists('claude')) {
+          console.log('  ✅ Claude Code CLI installed');
+        } else {
+          console.log('  ❌ Claude Code CLI not installed');
+        }
+      } catch {
+        console.log('  ❌ Claude Code CLI not installed');
+      }
+    } else {
+      console.log('  ❌ Installation system not available (Phase 3)');
+    }
+
     console.log(chalk.blue('\n🔄 Available Commands:'));
-    console.log('  ctdeck bootstrap    - Set up system prerequisites');
-    console.log('  ctdeck auth setup   - Authenticate development services');
-    console.log('  ctdeck discover     - Discover available tools');
-    console.log('  ctdeck init         - Initialize project configuration');
+    console.log('  ctdeck bootstrap         - Set up system prerequisites');
+    console.log('  ctdeck auth setup        - Authenticate development services');
+    console.log('  ctdeck install ai-stack  - Install complete AI development environment');
+    console.log('  ctdeck install-list      - Show available installation stacks');
+    console.log('  ctdeck discover          - Discover available tools');
+    console.log('  ctdeck init              - Initialize project configuration');
   });
 
 program.parse();
