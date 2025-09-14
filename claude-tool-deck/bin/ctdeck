@@ -1,0 +1,138 @@
+#!/usr/bin/env node
+
+import { Command } from 'commander';
+import { DiscoveryEngine } from '../lib/discovery/engine.js';
+import { ConfigBridge } from '../lib/bridge/config-merger.js';
+import chalk from 'chalk';
+import { readFileSync } from 'fs';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const packageJson = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
+
+const program = new Command();
+const engine = new DiscoveryEngine();
+const bridge = new ConfigBridge();
+
+program
+  .name('ctdeck')
+  .description('Claude Tool Deck - Discover and configure development tools for Claude Code')
+  .version(packageJson.version);
+
+// Core commands
+program
+  .command('discover')
+  .description('Run tool discovery and show results')
+  .option('-q, --quiet', 'Show minimal output')
+  .option('--json', 'Output results as JSON')
+  .action(async (options) => {
+    console.log(chalk.blue('🔍 Discovering tools...'));
+    try {
+      const results = await engine.discover();
+      if (options.json) {
+        console.log(JSON.stringify(results, null, 2));
+      } else {
+        console.log(chalk.green('✅ Discovery complete'));
+        console.log(`Found ${results.discovered.mcpServers ? Object.keys(results.discovered.mcpServers).length : 0} MCP servers`);
+        console.log(`Found ${results.discovered.agents?.count || 0} AI agents`);
+        console.log(`Found ${results.discovered.systemTools ? Object.keys(results.discovered.systemTools).length : 0} system tools`);
+      }
+    } catch (error) {
+      console.error(chalk.red('❌ Discovery failed:'), error.message);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('init')
+  .description('Initialize project with tool discovery and configuration')
+  .option('--force', 'Overwrite existing configuration files')
+  .action(async (options) => {
+    console.log(chalk.blue('🚀 Initializing project...'));
+    try {
+      const results = await engine.discover();
+      await bridge.generateConfig(results, { force: options.force });
+      console.log(chalk.green('✅ Project initialized with discovered tools'));
+      console.log(chalk.dim('Generated files: .claude.json, CLAUDE.md'));
+    } catch (error) {
+      console.error(chalk.red('❌ Initialization failed:'), error.message);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('status')
+  .description('Show current environment and tool status')
+  .action(async () => {
+    console.log(chalk.blue('📊 Current Status'));
+    try {
+      const results = await engine.discover();
+      const status = engine.getStatus(results);
+      console.log(status);
+    } catch (error) {
+      console.error(chalk.red('❌ Status check failed:'), error.message);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('list')
+  .description('List all available tools')
+  .option('--category <type>', 'Filter by category (mcp, vscode, system, agents)')
+  .action(async (options) => {
+    try {
+      const results = await engine.discover();
+      const tools = engine.listTools(results, options.category);
+      console.log(tools);
+    } catch (error) {
+      console.error(chalk.red('❌ List failed:'), error.message);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('agents')
+  .description('List all available AI agents')
+  .action(async () => {
+    try {
+      const results = await engine.discover();
+      const agents = engine.listAgents(results);
+      console.log(agents);
+    } catch (error) {
+      console.error(chalk.red('❌ Agent list failed:'), error.message);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('deal')
+  .description('Copy global tools configuration to local project')
+  .action(async () => {
+    console.log(chalk.blue('🎴 Dealing global tools to local project...'));
+    try {
+      await bridge.dealGlobalTools();
+      console.log(chalk.green('✅ Global tools copied to local project'));
+    } catch (error) {
+      console.error(chalk.red('❌ Deal failed:'), error.message);
+      process.exit(1);
+    }
+  });
+
+program
+  .command('shuffle')
+  .description('Refresh tool inventory and update configurations')
+  .action(async () => {
+    console.log(chalk.blue('🔄 Shuffling tool inventory...'));
+    try {
+      const results = await engine.discover();
+      await bridge.updateConfig(results);
+      console.log(chalk.green('✅ Tool inventory refreshed'));
+    } catch (error) {
+      console.error(chalk.red('❌ Shuffle failed:'), error.message);
+      process.exit(1);
+    }
+  });
+
+program.parse();
