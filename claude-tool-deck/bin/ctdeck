@@ -18,11 +18,12 @@ const program = new Command();
 const engine = new DiscoveryEngine();
 const bridge = new ConfigBridge();
 
-// Phase 2 & 3 tools paths
+// Phase 2, 3 & 4 tools paths
 const ctdeckRoot = dirname(__dirname);
 const bootstrapScript = join(ctdeckRoot, 'lib', 'bootstrap', 'ctdeck-bootstrap.sh');
 const authScript = join(ctdeckRoot, 'lib', 'auth', 'ctdeck-auth.js');
 const installScript = join(ctdeckRoot, 'lib', 'install', 'ctdeck-install.js');
+const manageScript = join(ctdeckRoot, 'lib', 'manage', 'ctdeck-manage.js');
 
 program
   .name('ctdeck')
@@ -301,7 +302,91 @@ program
     process.exit(success ? 0 : 1);
   });
 
-// Enhanced status command that includes Phase 2 & 3 info
+// Phase 4 Commands - Maintenance & Intelligence
+
+program
+  .command('update')
+  .description('Update all development tools to latest versions')
+  .action(async () => {
+    if (!existsSync(manageScript)) {
+      console.error(chalk.red('❌ Maintenance script not found'));
+      console.error(chalk.dim('This feature is available in ctdeck Phase 4'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(manageScript, ['update']);
+    process.exit(success ? 0 : 1);
+  });
+
+program
+  .command('health-check')
+  .alias('health')
+  .description('Comprehensive development environment health check')
+  .action(async () => {
+    if (!existsSync(manageScript)) {
+      console.error(chalk.red('❌ Maintenance script not found'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(manageScript, ['health-check']);
+    process.exit(success ? 0 : 1);
+  });
+
+program
+  .command('backup-config')
+  .alias('backup')
+  .description('Backup current ctdeck configuration')
+  .action(async () => {
+    if (!existsSync(manageScript)) {
+      console.error(chalk.red('❌ Maintenance script not found'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(manageScript, ['backup-config']);
+    process.exit(success ? 0 : 1);
+  });
+
+program
+  .command('cleanup')
+  .description('Remove unused tools, old backups, and clear caches')
+  .action(async () => {
+    if (!existsSync(manageScript)) {
+      console.error(chalk.red('❌ Maintenance script not found'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(manageScript, ['cleanup']);
+    process.exit(success ? 0 : 1);
+  });
+
+program
+  .command('recommend')
+  .alias('recommendations')
+  .description('Generate intelligent tool recommendations')
+  .action(async () => {
+    if (!existsSync(manageScript)) {
+      console.error(chalk.red('❌ Maintenance script not found'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(manageScript, ['recommend']);
+    process.exit(success ? 0 : 1);
+  });
+
+program
+  .command('list-backups')
+  .description('List all available configuration backups')
+  .action(async () => {
+    if (!existsSync(manageScript)) {
+      console.error(chalk.red('❌ Maintenance script not found'));
+      process.exit(1);
+    }
+
+    const success = await runSubTool(manageScript, ['list-backups']);
+    process.exit(success ? 0 : 1);
+  });
+
+// Enhanced status command that includes Phase 2, 3 & 4 info
 const originalStatusAction = program.commands.find(cmd => cmd.name() === 'status')?.action;
 if (originalStatusAction) {
   program.commands = program.commands.filter(cmd => cmd.name() !== 'status');
@@ -368,13 +453,39 @@ program
       console.log('  ❌ Installation system not available (Phase 3)');
     }
 
+    // Phase 4: Maintenance status
+    console.log(chalk.yellow('\n🔧 Maintenance Status:'));
+    if (existsSync(manageScript)) {
+      console.log(chalk.dim('  Run \'ctdeck health-check\' for comprehensive environment health'));
+
+      // Quick check for maintenance features
+      const healthFile = join(os.homedir(), '.ctdeck', 'manage', 'health-status.json');
+      if (existsSync(healthFile)) {
+        try {
+          const health = JSON.parse(readFileSync(healthFile, 'utf8'));
+          const statusIcon = health.overall === 'healthy' ? '✅' :
+                           health.overall === 'needs_attention' ? '⚠️' : '❌';
+          console.log(`  ${statusIcon} Overall Health: ${health.overall.replace('_', ' ')}`);
+        } catch {
+          console.log('  ❓ Health status unknown');
+        }
+      } else {
+        console.log('  ❓ No health check performed yet');
+      }
+    } else {
+      console.log('  ❌ Maintenance system not available (Phase 4)');
+    }
+
     console.log(chalk.blue('\n🔄 Available Commands:'));
     console.log('  ctdeck bootstrap         - Set up system prerequisites');
     console.log('  ctdeck auth setup        - Authenticate development services');
     console.log('  ctdeck install ai-stack  - Install complete AI development environment');
     console.log('  ctdeck install-list      - Show available installation stacks');
-    console.log('  ctdeck discover          - Discover available tools');
-    console.log('  ctdeck init              - Initialize project configuration');
+    console.log('  ctdeck update           - Update all development tools');
+    console.log('  ctdeck health-check     - Comprehensive environment health check');
+    console.log('  ctdeck recommend        - Get intelligent tool recommendations');
+    console.log('  ctdeck discover         - Discover available tools');
+    console.log('  ctdeck init             - Initialize project configuration');
   });
 
 program.parse();
