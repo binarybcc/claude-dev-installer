@@ -5,7 +5,7 @@
 
 ## 🎯 Mission
 
-Transform ctdeck from a discovery tool into a complete development environment lifecycle manager that handles everything from fresh OS installation to ongoing maintenance of AI-enhanced development environments.
+Transform ctdeck from a discovery tool into a complete development environment lifecycle manager that handles everything from a fresh macOS installation (new Mac or clean OS reinstall) to ongoing maintenance of AI-enhanced development environments.
 
 ## 📋 Current Status
 
@@ -41,11 +41,11 @@ Transform ctdeck from a discovery tool into a complete development environment l
 **Priority**: High (Foundation for all other phases)
 
 ### **Sub-project 2A: ctdeck-bootstrap**
-**Goal**: Handle fresh macOS installations with zero prerequisites
+**Goal**: Handle fresh macOS installations (new Mac or clean OS reinstall) with zero development tools installed
 
 **Technical Requirements**:
 ```bash
-# Must work on systems with NOTHING installed
+# Must work on fresh macOS with NO development tools installed
 curl -fsSL get-ctdeck.com/bootstrap | bash
 
 # Core installations (system-level only):

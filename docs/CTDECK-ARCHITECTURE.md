@@ -6,7 +6,7 @@
 
 ## 🎯 Vision Statement
 
-**ctdeck** is a complete development environment lifecycle manager that takes developers from a fresh OS install to a fully configured AI-enhanced development environment, with ongoing maintenance and intelligent tool management.
+**ctdeck** is a complete development environment lifecycle manager that takes developers from a fresh macOS installation (new Mac or clean OS reinstall) to a fully configured AI-enhanced development environment, with ongoing maintenance and intelligent tool management.
 
 ## 🏗️ Architecture Overview
 
@@ -64,7 +64,7 @@ ctdeck init                     # Project initialization
 ```
 
 **User Interaction**: None (fully automated)
-**Prerequisites**: Fresh macOS installation
+**Prerequisites**: Fresh macOS system (new Mac or after clean OS reinstall)
 **Implementation Status**: 🔄 **Planned for Phase 2**
 
 ---
