@@ -3,10 +3,12 @@
 import { Command } from 'commander';
 import { DiscoveryEngine } from '../lib/discovery/engine.js';
 import { ConfigBridge } from '../lib/bridge/config-merger.js';
-import chalk from 'chalk';
-import { readFileSync } from 'fs';
-import { dirname, join } from 'path';
+import { execSync, spawn } from 'child_process';
+import { existsSync, readFileSync } from 'fs';
+import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import os from 'os';
+import chalk from 'chalk';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -16,10 +18,59 @@ const program = new Command();
 const engine = new DiscoveryEngine();
 const bridge = new ConfigBridge();
 
+// Phase 2 tools paths
+const ctdeckRoot = dirname(__dirname);
+const bootstrapScript = join(ctdeckRoot, 'lib', 'bootstrap', 'ctdeck-bootstrap.sh');
+const authScript = join(ctdeckRoot, 'lib', 'auth', 'ctdeck-auth.js');
+
 program
   .name('ctdeck')
-  .description('Claude Tool Deck - Discover and configure development tools for Claude Code')
+  .description('Claude Tool Deck - Complete Development Environment Lifecycle Manager')
   .version(packageJson.version);
+
+// Helper functions
+function commandExists(command) {
+  try {
+    execSync(`which ${command}`, { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function runSubTool(toolPath, args = []) {
+  return new Promise((resolve) => {
+    const child = spawn('node', [toolPath, ...args], {
+      stdio: 'inherit'
+    });
+
+    child.on('close', (code) => {
+      resolve(code === 0);
+    });
+
+    child.on('error', (error) => {
+      console.error(chalk.red(`❌ Failed to run tool: ${error.message}`));
+      resolve(false);
+    });
+  });
+}
+
+function runBashScript(scriptPath, args = []) {
+  return new Promise((resolve) => {
+    const child = spawn('bash', [scriptPath, ...args], {
+      stdio: 'inherit'
+    });
+
+    child.on('close', (code) => {
+      resolve(code === 0);
+    });
+
+    child.on('error', (error) => {
+      console.error(chalk.red(`❌ Failed to run script: ${error.message}`));
+      resolve(false);
+    });
+  });
+}
 
 // Core commands
 program
@@ -133,6 +184,116 @@ program
       console.error(chalk.red('❌ Shuffle failed:'), error.message);
       process.exit(1);
     }
+  });
+
+// Phase 2 Commands - Bootstrap and Authentication
+
+program
+  .command('bootstrap')
+  .description('Bootstrap fresh macOS installation with system prerequisites')
+  .option('--debug', 'Enable debug output')
+  .action(async (options) => {
+    console.log(chalk.blue('🚀 Starting system bootstrap...'));
+
+    if (!existsSync(bootstrapScript)) {
+      console.error(chalk.red('❌ Bootstrap script not found'));
+      process.exit(1);
+    }
+
+    const env = options.debug ? { ...process.env, CTDECK_DEBUG: '1' } : process.env;
+
+    const child = spawn('bash', [bootstrapScript], {
+      stdio: 'inherit',
+      env
+    });
+
+    child.on('close', (code) => {
+      if (code === 0) {
+        console.log(chalk.green('\n✅ Bootstrap completed successfully!'));
+        console.log(chalk.blue('🔄 Next: Run \'ctdeck auth setup\' to authenticate services'));
+      } else {
+        console.error(chalk.red('\n❌ Bootstrap failed'));
+        process.exit(1);
+      }
+    });
+
+    child.on('error', (error) => {
+      console.error(chalk.red(`❌ Bootstrap error: ${error.message}`));
+      process.exit(1);
+    });
+  });
+
+// Authentication commands
+program
+  .command('auth <action>')
+  .description('Authentication management (setup, status, login, repair)')
+  .argument('[service]', 'Service name for login/repair commands')
+  .action(async (action, service) => {
+    if (!existsSync(authScript)) {
+      console.error(chalk.red('❌ Authentication script not found'));
+      process.exit(1);
+    }
+
+    const args = [action];
+    if (service) args.push(service);
+
+    const success = await runSubTool(authScript, args);
+    process.exit(success ? 0 : 1);
+  });
+
+// Enhanced status command that includes Phase 2 info
+const originalStatusAction = program.commands.find(cmd => cmd.name() === 'status')?.action;
+if (originalStatusAction) {
+  program.commands = program.commands.filter(cmd => cmd.name() !== 'status');
+}
+
+program
+  .command('status')
+  .description('Show complete environment and tool status')
+  .action(async () => {
+    console.log(chalk.blue('📊 ctdeck Complete Environment Status'));
+    console.log(chalk.blue('=====================================\n'));
+
+    // Phase 1: Discovery status
+    try {
+      const results = await engine.discover();
+      const status = engine.getStatus(results);
+      console.log(status);
+    } catch (error) {
+      console.log(chalk.red('❌ Discovery failed:', error.message));
+    }
+
+    // Phase 2: System prerequisites status
+    console.log(chalk.yellow('🛠️  System Prerequisites:'));
+    const prerequisites = ['git', 'node', 'npm', 'python3', 'pip3', 'brew'];
+
+    prerequisites.forEach(tool => {
+      const available = commandExists(tool);
+      const icon = available ? '✅' : '❌';
+      console.log(`  ${icon} ${tool}`);
+    });
+
+    // Phase 2: Authentication status
+    console.log(chalk.yellow('\n🔐 Authentication Status:'));
+    if (existsSync(authScript)) {
+      console.log(chalk.dim('  Run \'ctdeck auth status\' for detailed authentication info'));
+
+      // Quick GitHub check
+      try {
+        execSync('gh auth status', { stdio: 'ignore' });
+        console.log('  ✅ GitHub CLI authenticated');
+      } catch {
+        console.log('  ❌ GitHub CLI not authenticated');
+      }
+    } else {
+      console.log('  ❌ Authentication system not available');
+    }
+
+    console.log(chalk.blue('\n🔄 Available Commands:'));
+    console.log('  ctdeck bootstrap    - Set up system prerequisites');
+    console.log('  ctdeck auth setup   - Authenticate development services');
+    console.log('  ctdeck discover     - Discover available tools');
+    console.log('  ctdeck init         - Initialize project configuration');
   });
 
 program.parse();
