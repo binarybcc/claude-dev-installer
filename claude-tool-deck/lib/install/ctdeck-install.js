@@ -43,8 +43,8 @@ class InstallationManager {
       'mcp-core': {
         name: 'Core MCP Servers',
         description: 'Essential MCP servers for development workflows',
-        components: ['github-mcp', 'context7-mcp', 'memory-mcp', 'sequential-thinking-mcp', 'claude-flow-mcp'],
-        required: ['github'],
+        components: ['memory-mcp', 'filesystem-mcp', 'puppeteer-mcp'],
+        required: [],
         estimated_time: '2-3 minutes'
       },
       'claude-code': {
@@ -86,39 +86,25 @@ class InstallationManager {
         verify_command: 'code --list-extensions | grep anthropic.claude-code',
         config_required: false
       },
-      'github-mcp': {
-        name: 'GitHub MCP Server',
-        type: 'mcp',
-        install_command: 'npx @modelcontextprotocol/server-github',
-        verify_command: null,
-        config_required: true
-      },
-      'context7-mcp': {
-        name: 'Context7 MCP Server',
-        type: 'mcp',
-        install_command: 'npm install -g @context7/mcp-server',
-        verify_command: 'context7-mcp --version',
-        config_required: true
-      },
       'memory-mcp': {
         name: 'Memory MCP Server',
         type: 'mcp',
-        install_command: 'npx @modelcontextprotocol/server-memory',
+        install_command: 'npm install -g @modelcontextprotocol/server-memory',
         verify_command: null,
         config_required: false
       },
-      'sequential-thinking-mcp': {
-        name: 'Sequential Thinking MCP Server',
+      'filesystem-mcp': {
+        name: 'Filesystem MCP Server',
         type: 'mcp',
-        install_command: 'npm install -g @agentics/mcp-server-sequential-thinking',
-        verify_command: 'sequential-thinking-mcp --version',
+        install_command: 'npm install -g @modelcontextprotocol/server-filesystem',
+        verify_command: null,
         config_required: false
       },
-      'claude-flow-mcp': {
-        name: 'Claude Flow MCP Server',
+      'puppeteer-mcp': {
+        name: 'Puppeteer MCP Server',
         type: 'mcp',
-        install_command: 'npm install -g @ruvnet/claude-flow-mcp',
-        verify_command: 'claude-flow-mcp --version',
+        install_command: 'npm install -g @modelcontextprotocol/server-puppeteer',
+        verify_command: null,
         config_required: false
       },
       'github-copilot': {
