@@ -63,6 +63,32 @@
 - `ctdeck list --category system` - ✅ Working
 - `ctdeck init` - ✅ Working (generates .claude.json, CLAUDE.md, .ctdeck-lock.json)
 
+## Architecture Evolution (Post-Discussion)
+
+### Original Scope vs Final Vision
+**Original Implementation**: Basic tool discovery and project initialization
+**Final Vision**: Complete development environment lifecycle manager
+
+### Multi-Tool Architecture Decision
+Based on comprehensive analysis, ctdeck will evolve into a **4-tool ecosystem**:
+
+1. **ctdeck** (main orchestrator) - ✅ Phase 1 Complete
+2. **ctdeck-bootstrap** (system setup) - 🔄 Phase 2 Planned
+3. **ctdeck-auth** (authentication) - 🔄 Phase 2 Planned
+4. **ctdeck-install** (tool management) - 🔄 Phase 3 Planned
+5. **ctdeck-manage** (maintenance) - 🔄 Phase 4 Planned
+
+### Key Architectural Insights
+- **Natural Break Points**: System setup → Authentication → Installation → Maintenance
+- **User Interaction Boundaries**: Automated system setup vs interactive user choices
+- **Modular Design**: Each tool can be developed/tested independently
+- **Progressive Enhancement**: Each phase adds value without breaking previous phases
+
+### Integration Strategy
+- **CTDiscovery Integration**: Extract proven scanner code instead of rebuilding
+- **claude-dev-installer Integration**: Orchestrate existing installation capabilities
+- **Respect Best Practices**: Avoid bloatware, maintain user choice, fail-safe defaults
+
 ## Final Project Structure
 ```
 claude-tool-deck/
